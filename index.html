@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON NEBULA</title>
+    <style>
+        body { margin: 0; background: #050505; color: white; font-family: 'Courier New', Courier, monospace; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        canvas { border: 2px solid #00f2ff; box-shadow: 0 0 20px #00f2ff; cursor: none; background: #000; }
+        #ui { position: absolute; top: 20px; left: 20px; pointer-events: none; }
+        .score { font-size: 24px; text-shadow: 0 0 10px #00f2ff; }
+        #msg { position: absolute; text-align: center; width: 100%; top: 50%; transform: translateY(-50%); font-size: 30px; text-shadow: 0 0 10px #ff0055; display: none; }
+    </style>
+</head>
+<body>
+    <div id="ui"><div class="score">SCORE: <span id="scoreVal">0</span></div></div>
+    <div id="msg">GAME OVER<br><span style="font-size: 15px;">CLICK TO RESTART</span></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('scoreVal');
+        const msg = document.getElementById('msg');
+
+        canvas.width = 800;
+        canvas.height = 600;
+
+        let score = 0;
+        let gameActive = true;
+        let speedMultiplier = 1;
+
+        const player = { x: 400, y: 300, size: 15, color: '#00f2ff' };
+        let enemies = [];
+
+        // Track Mouse
+        window.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            player.x = e.clientX - rect.left;
+            player.y = e.clientY - rect.top;
+        });
+
+        function spawnEnemy() {
+            if (!gameActive) return;
+            const size = Math.random() * 30 + 10;
+            let x, y;
+            if (Math.random() > 0.5) {
+                x = Math.random() > 0.5 ? -size : canvas.width + size;
+                y = Math.random() * canvas.height;
+            } else {
+                x = Math.random() * canvas.width;
+                y = Math.random() > 0.5 ? -size : canvas.height + size;
+            }
+            
+            const angle = Math.atan2(player.y - y, player.x - x);
+            enemies.push({ x, y, size, 
+                vx: Math.cos(angle) * (2 * speedMultiplier), 
+                vy: Math.sin(angle) * (2 * speedMultiplier),
+                color: '#ff0055' 
+            });
+            
+            setTimeout(spawnEnemy, 1000 / speedMultiplier);
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            enemies.forEach((en, index) => {
+                en.x += en.vx;
+                en.y += en.vy;
+
+                // Collision Detection
+                const dist = Math.hypot(player.x - en.x, player.y - en.y);
+                if (dist < player.size + en.size / 2) {
+                    gameOver();
+                }
+
+                // Remove off-screen enemies
+                if (en.x < -100 || en.x > canvas.width + 100 || en.y < -100 || en.y > canvas.height + 100) {
+                    enemies.splice(index, 1);
+                    score += 10;
+                    scoreDisplay.innerText = score;
+                    speedMultiplier += 0.01; // Get harder
+                }
+            });
+
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        function draw() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Motion blur effect
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Player
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = player.color;
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Enemies
+            enemies.forEach(en => {
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = en.color;
+                ctx.fillStyle = en.color;
+                ctx.beginPath();
+                ctx.arc(en.x, en.y, en.size / 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function gameOver() {
+            gameActive = false;
+            msg.style.display = 'block';
+        }
+
+        canvas.addEventListener('click', () => {
+            if (!gameActive) {
+                location.reload();
+            }
+        });
+
+        spawnEnemy();
+        update();
+    </script>
+</body>
+</html>
